@@ -1,0 +1,247 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define MAX 100
+struct Sample {
+ int id;
+ float bodIn, bodOut;
+ float codIn, codOut;
+ float tssIn, tssOut;
+ float bodRemoval, codRemoval, tssRemoval;
+};
+struct Sample samples[MAX];
+int count = 0;
+// Permissible outlet limits
+float bodLimit = 30;
+float codLimit = 250;
+float tssLimit = 100;
+// Calculate removal efficiency
+float efficiency(float input, float output) {
+ if (input <= 0 || output > input)
+ return -1;
+ return ((input - output) / input) * 100;
+}
+// Input validation
+float getReading(char message[]) {
+ float value;
+ while (1) {
+ printf("%s", message);
+ if (scanf("%f", &value) != 1) {
+ printf("Invalid input! Enter a number.\\n");
+ while (getchar() != '\\n');
+ continue;
+ }
+ if (value < 0) {
+ printf("Negative values are not allowed!\\n");
+ continue;
+ }
+ return value;
+ }
+}
+// Register a sample
+void registerSample() {
+ if (count >= MAX) {
+ printf("Sample storage is full!\\n");
+ return;
+ }
+ struct Sample s;
+ printf("\\nEnter Sample ID: ");
+ if (scanf("%d", &s.id) != 1 || s.id <= 0) {
+ printf("Invalid Sample ID!\\n");
+ while (getchar() != '\\n');
+ return;
+ }
+ for (int i = 0; i < count; i++) {
+ if (samples[i].id == s.id) {
+ printf("Sample ID already exists!\\n");
+ return;
+ }
+ }
+ s.bodIn = getReading("Enter BOD inlet: "); Wastewater Treatment Monitoring System Page 2
+ s.bodOut = getReading("Enter BOD outlet: ");
+ s.codIn = getReading("Enter COD inlet: ");
+ s.codOut = getReading("Enter COD outlet: ");
+ s.tssIn = getReading("Enter TSS inlet: ");
+ s.tssOut = getReading("Enter TSS outlet: ");
+ if (s.bodIn <= 0 || s.codIn <= 0 || s.tssIn <= 0 ||
+ s.bodOut > s.bodIn ||
+ s.codOut > s.codIn ||
+ s.tssOut > s.tssIn) {
+ printf("Invalid readings! Outlet cannot exceed inlet.\\n");
+ return;
+ }
+ s.bodRemoval = efficiency(s.bodIn, s.bodOut);
+ s.codRemoval = efficiency(s.codIn, s.codOut);
+ s.tssRemoval = efficiency(s.tssIn, s.tssOut);
+ samples[count++] = s;
+ printf("\\nSample registered successfully!\\n");
+}
+// Display removal efficiency
+void calculateEfficiency() {
+ int id, found = 0;
+ printf("Enter Sample ID: ");
+ scanf("%d", &id);
+ for (int i = 0; i < count; i++) {
+ if (samples[i].id == id) {
+ printf("\\nBOD Removal: %.2f%%",
+ samples[i].bodRemoval);
+ printf("\\nCOD Removal: %.2f%%",
+ samples[i].codRemoval);
+ printf("\\nTSS Removal: %.2f%%\\n",
+ samples[i].tssRemoval);
+ found = 1;
+ break;
+ }
+ }
+ if (!found)
+ printf("Sample not found!\\n");
+}
+// Compare outlet with limits
+void checkLimits() {
+ int id, found = 0;
+ printf("Enter Sample ID: ");
+ scanf("%d", &id);
+ for (int i = 0; i < count; i++) {
+ if (samples[i].id == id) {
+ found = 1;
+ printf("\\nOutlet Limit Analysis\\n");
+ printf("BOD: %.2f - %s\\n",
+ samples[i].bodOut,
+ samples[i].bodOut <= bodLimit ? "PASS" : "FAIL");
+ printf("COD: %.2f - %s\\n",
+ samples[i].codOut,
+ samples[i].codOut <= codLimit ? "PASS" : "FAIL");
+ printf("TSS: %.2f - %s\\n",
+ samples[i].tssOut,
+ samples[i].tssOut <= tssLimit ? "PASS" : "FAIL");
+ if (samples[i].bodOut <= bodLimit &&
+ samples[i].codOut <= codLimit &&
+ samples[i].tssOut <= tssLimit) {
+ printf("\\nPerformance: EXCELLENT\\n");
+ printf("Recommendation: Maintain current treatment process.\\n");
+ } else {
+ printf("\\nPerformance: NEEDS IMPROVEMENT\\n");
+ printf("Recommendation: Check aeration, settling and filtration.\\n");
+ }
+ break;
+ }
+ }
+ if (!found)
+ printf("Sample not found!\\n");
+} 
+// Display all records
+void displayRecords() {
+ if (count == 0) {
+ printf("No records available!\\n");
+ return;
+ }
+ printf("\\nID\\tBOD In/Out\\tCOD In/Out\\tTSS In/Out\\n");
+ for (int i = 0; i < count; i++) {
+ printf("%d\\t%.1f/%.1f\\t\\t%.1f/%.1f\\t\\t%.1f/%.1f\\n",
+ samples[i].id,
+ samples[i].bodIn, samples[i].bodOut,
+ samples[i].codIn, samples[i].codOut,
+ samples[i].tssIn, samples[i].tssOut);
+ } }
+// Save records to file
+void saveRecords() {
+ FILE *fp = fopen("wastewater.txt", "w");
+ if (fp == NULL) {
+ printf("Unable to save records!\\n");
+ return;
+ }
+ fprintf(fp, "%d\\n", count);
+ for (int i = 0; i < count; i++) {
+ fprintf(fp, "%d %f %f %f %f %f %f\\n",
+ samples[i].id,
+ samples[i].bodIn, samples[i].bodOut,
+ samples[i].codIn, samples[i].codOut,
+ samples[i].tssIn, samples[i].tssOut);
+ }
+ fclose(fp);
+ printf("Records saved successfully!\\n"); }
+// Load previous records
+void loadRecords() {
+ FILE *fp = fopen("wastewater.txt", "r");
+ if (fp == NULL)
+ return;
+ int n;
+ if (fscanf(fp, "%d", &n) != 1 || n < 0 || n > MAX) {
+ fclose(fp);
+ return;
+ }
+ for (int i = 0; i < n; i++) {
+ struct Sample s;
+ if (fscanf(fp, "%d %f %f %f %f %f %f",
+ &s.id, &s.bodIn, &s.bodOut,
+ &s.codIn, &s.codOut,
+ &s.tssIn, &s.tssOut) != 7) {
+ break;
+ }
+ if (s.id <= 0 || s.bodIn <= 0 || s.codIn <= 0 ||
+ s.tssIn <= 0 || s.bodOut < 0 ||
+ s.codOut < 0 || s.tssOut < 0 ||
+ s.bodOut > s.bodIn ||
+ s.codOut > s.codIn ||
+ s.tssOut > s.tssIn)
+ continue;
+ int duplicate = 0;
+ for (int j = 0; j < count; j++)
+ if (samples[j].id == s.id)
+ duplicate = 1;
+ if (duplicate || count >= MAX)
+ continue;
+ s.bodRemoval = efficiency(s.bodIn, s.bodOut);
+ s.codRemoval = efficiency(s.codIn, s.codOut);
+ s.tssRemoval = efficiency(s.tssIn, s.tssOut);
+ samples[count++] = s;
+ }
+ fclose(fp);
+ printf("Previous records loaded: %d\\n", count);
+}
+int main() {
+ int choice;
+ loadRecords();
+ do {
+ printf("\\n===== WASTEWATER TREATMENT MONITORING SYSTEM =====\\n");
+ printf("1. Register Wastewater Sample\\n");
+ printf("2. Calculate Removal Efficiency\\n");
+ printf("3. Check Outlet Limits and Recommendations\\n");
+ printf("4. Display All Records\\n");
+ printf("5. Search Sample\\n");
+ printf("6. Save Records\\n");
+ printf("7. Exit\\n");
+ printf("\\nEnter your choice: ");
+ if (scanf("%d", &choice) != 1) {
+ printf("Invalid menu choice!\\n");
+ while (getchar() != '\\n');
+ continue;
+ }
+ switch (choice) {
+ case 1:
+ registerSample();
+ break;
+ case 2:
+ calculateEfficiency();
+ break;
+ case 3:
+ checkLimits();
+ break;
+ case 4:
+ displayRecords();
+ break;
+ case 5:
+ calculateEfficiency();
+ break;
+ case 6:
+ saveRecords();
+ break;
+ case 7:
+ saveRecords();
+ printf("Exiting program. Thank you!\\n");
+ break;
+ default:
+ printf("Invalid choice! Try again.\\n");
+ }
+ } while (choice != 7);
+ return 0;
